@@ -1,0 +1,316 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gift Tally</title>
+<style>
+  :root { --bg:#f6f6f8; --fg:#1a1a1f; --card:#fff; --line:#dcdce3; --mut:#6b6b78;
+          --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --pri:#2563eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121216; --fg:#ececf1; --card:#1c1c22; --line:#33333c; --mut:#9a9aa8; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui,sans-serif; }
+  .wrap { max-width:1120px; margin:0 auto; padding:20px 16px 60px; }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  h1 { font-size:22px; margin:0 } h2 { font-size:16px; margin:0 0 10px } h3 { font-size:14px; margin:16px 0 6px }
+  .ver { color:var(--mut); font-size:12px }
+  .pill { padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#fff; background:#6b7280 }
+  .pill.connected { background:var(--ok) } .pill.connecting,.pill.offline,.pill.disconnected { background:var(--warn) }
+  .pill.blocked,.pill.notfound,.pill.error,.pill.missing { background:var(--bad) }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px }
+  .banner { background:#fef3c7; color:#78350f; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-weight:600 }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
+  @media (min-width:1000px) { .layout { grid-template-columns:minmax(0,1fr) 440px } aside { position:sticky; top:16px; align-self:start } }
+  nav { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap }
+  nav button { background:var(--card); color:var(--fg); border:1px solid var(--line); margin:0 }
+  nav button.on { background:var(--pri); color:#fff; border-color:var(--pri) }
+  label { display:block; font-size:13px; margin:12px 0 4px; color:var(--mut) }
+  input, select, textarea { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line);
+          background:var(--bg); color:var(--fg); font:inherit }
+  input[type=color] { height:38px; padding:2px } input[type=range] { padding:0 }
+  input[type=checkbox] { width:auto; margin-right:8px }
+  .chk { display:flex; align-items:center; margin:8px 0; color:var(--fg); font-size:14px }
+  textarea { font:13px/1.4 ui-monospace,Consolas,monospace; min-height:150px; resize:vertical }
+  button { margin-top:10px; margin-right:6px; padding:8px 14px; border:0; border-radius:8px; cursor:pointer;
+           background:var(--pri); color:#fff; font:inherit; font-weight:600 }
+  button.sec { background:var(--card); color:var(--fg); border:1px solid var(--line) }
+  button.bad { background:var(--bad) }
+  .row { display:flex; gap:10px } .row > * { flex:1; min-width:0 }
+  .row.fit > button { flex:none }
+  .help { color:var(--mut); font-size:13px; margin:4px 0 0 }
+  .res { margin-top:8px; font-weight:600; min-height:1.2em }
+  .res.ok { color:var(--ok) } .res.warn { color:var(--warn) } .res.bad { color:var(--bad) }
+  .big { font-size:26px; font-weight:800 }
+  ol.steps { margin:0; padding-left:0; list-style:none } ol.steps li { padding:3px 0 }
+  ol.steps li::before { content:"○ "; color:var(--mut) } ol.steps li.done::before { content:"✓ "; color:var(--ok); font-weight:700 }
+  ol.steps li.done { color:var(--mut) }
+  code { background:var(--bg); padding:1px 6px; border-radius:6px; font-size:13px }
+  .frame { position:relative; width:100%; aspect-ratio:16/11; overflow:hidden; border-radius:10px; border:1px solid var(--line) }
+  .frame.dark { background:#1b1b22 } .frame.light { background:#e8e8ee }
+  .frame.checker { background:repeating-conic-gradient(#555 0 25%, #777 0 50%) 0 0/20px 20px }
+  .frame iframe { position:absolute; top:0; left:0; width:900px; height:620px; border:0; transform-origin:0 0; background:transparent }
+  details { margin-top:14px } summary { cursor:pointer; font-weight:600 }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Gift Tally</h1>
+    <span class="pill" id="pill">...</span>
+    <span class="ver" id="ver"></span>
+  </header>
+
+  <div class="banner" id="demoBanner" hidden>DEMO MODE: fake gifts and a separate demo total. Nothing here touches TikTok or your real numbers.</div>
+
+  <div class="card" id="checklist" hidden>
+    <h2>Quick start</h2>
+    <ol class="steps">
+      <li id="st1">Enter the TikTok username and click Save</li>
+      <li id="st2">Click Test connection</li>
+      <li id="st3">Copy the overlay link into OBS (steps below)</li>
+    </ol>
+    <button class="sec" onclick="dismissChecklist()">Hide this</button>
+  </div>
+
+  <div class="layout">
+    <main>
+      <nav id="tabs">
+        <button data-tab="setup" class="on">Setup</button>
+        <button data-tab="look">Appearance</button>
+        <button data-tab="numbers">Numbers</button>
+        <button data-tab="adv">Advanced</button>
+      </nav>
+
+      <!-- SETUP -->
+      <section class="card tab" id="tab-setup">
+        <h2>Connection</h2>
+        <div id="statusText" style="font-weight:600">...</div>
+        <div class="help" id="statusHint"></div>
+        <div style="margin-top:8px">Running total: <span class="big" id="total">-</span> <span class="help" id="coins"></span></div>
+        <button class="sec" onclick="reconnect()">Retry now</button>
+
+        <label for="username">TikTok username (without @)</label>
+        <input id="username" placeholder="for example: sean__gatz" autocomplete="off" spellcheck="false">
+        <div class="row fit"><button onclick="saveUser()">Save</button><button class="sec" onclick="testConn()">Test connection</button></div>
+        <div class="res" id="testRes"></div>
+
+        <h3>Add it to OBS</h3>
+        <div class="row fit"><input id="obsurl" readonly><button class="sec" onclick="copyUrl()">Copy</button></div>
+        <p class="help">OBS: Sources, then <b>+</b>, then <b>Browser</b>. Paste the link, set width <b>900</b> and height <b>620</b>, click OK.
+          Any streaming app with a browser source works the same way. The background is transparent.</p>
+      </section>
+
+      <!-- APPEARANCE -->
+      <section class="card tab" id="tab-look" hidden>
+        <h2>Look and feel <span class="help">(saves automatically)</span></h2>
+        <div class="row">
+          <div><label for="theme">Theme</label>
+            <select id="theme" class="auto"><option value="classic">Classic</option><option value="neon">Neon</option>
+              <option value="minimal">Minimal</option><option value="holiday">Holiday</option></select></div>
+          <div><label for="scale">Size: <span id="scaleVal"></span>%</label>
+            <input id="scale" class="auto" type="range" min="50" max="200" step="5"></div>
+        </div>
+        <div class="row">
+          <div><label for="accent_color">Total color</label><input id="accent_color" class="auto" type="color"></div>
+          <div><label for="text_color">Text color</label><input id="text_color" class="auto" type="color"></div>
+          <div><label for="top_n">Gifters shown</label><input id="top_n" class="auto" type="number" min="1" max="10"></div>
+        </div>
+        <label for="font">Font</label>
+        <input id="font" class="auto" list="fonts" spellcheck="false">
+        <datalist id="fonts"><option value="system-ui, sans-serif"><option value="'Segoe UI', sans-serif"><option value="Arial, sans-serif">
+          <option value="Impact, sans-serif"><option value="'Trebuchet MS', sans-serif"><option value="Georgia, serif">
+          <option value="'Courier New', monospace"><option value="'Comic Sans MS', cursive"></datalist>
+        <p class="help">Fonts must be installed on the computer that runs OBS.</p>
+        <label class="chk"><input type="checkbox" id="panel" class="auto"> Dark panel behind everything (Neon, Minimal and Holiday already have one)</label>
+        <label class="chk"><input type="checkbox" id="show_board" class="auto"> Show the top gifters board</label>
+        <label class="chk"><input type="checkbox" id="show_footer" class="auto"> Show the footer message</label>
+
+        <label for="title">Title</label><input id="title" class="auto">
+        <label for="subtitle">Subtitle</label><input id="subtitle" class="auto">
+        <label for="board_title">Board heading</label><input id="board_title" class="auto">
+        <label for="footer">Footer message</label><input id="footer" class="auto">
+
+        <details>
+          <summary>Custom CSS (for tweaks the options above don't cover)</summary>
+          <p class="help">Applied on top of the theme. The preview updates as you type; click Save CSS to keep it.
+            Useful names: <code>#usd</code> <code>#title</code> <code>#sub</code> <code>#board</code> <code>.gifter</code> <code>#footer</code>.</p>
+          <textarea id="css" spellcheck="false" placeholder="#usd { font-size: 6rem; }&#10;.gifter { font-weight: 700; }"></textarea>
+          <button onclick="saveCss()">Save CSS</button><button class="sec" onclick="loadCss()">Revert</button>
+          <span class="res" id="cssRes"></span>
+        </details>
+
+        <details>
+          <summary>Edit the overlay HTML itself</summary>
+          <p class="help">This makes your own copy of <code>overlay.html</code> in the data folder and opens it. Edit it with any text editor;
+            the overlay reloads when you save. Your copy is used instead of the built-in one, so it won't receive future overlay updates.
+            Remove it any time to go back to the built-in version.</p>
+          <div id="htmlState" class="help"></div>
+          <button class="sec" id="htmlCreate" onclick="overlayHtml('create')">Create editable copy</button>
+          <button class="sec" id="htmlRemove" onclick="overlayHtml('remove')">Remove my copy</button>
+        </details>
+      </section>
+
+      <!-- NUMBERS -->
+      <section class="card tab" id="tab-numbers" hidden>
+        <h2>Numbers</h2>
+        <label for="usd_per_coin">Dollars per coin</label>
+        <div class="row fit"><input id="usd_per_coin" type="number" step="0.0005" min="0.0005" max="1"><button onclick="saveRate()">Save</button></div>
+        <p class="help">0.005 is roughly what's left of a coin after TikTok's cut. It's an estimate, not an exact payout.</p>
+        <div class="res" id="rateRes"></div>
+
+        <h3>Started late? Set the total</h3>
+        <div class="row fit"><input id="setusd" type="number" step="0.01" min="0" placeholder="dollar amount, e.g. 1534.29"><button onclick="adjust({action:'set_usd', value:val('setusd')})">Set total</button></div>
+
+        <h3>Add or correct a gifter</h3>
+        <div class="row"><input id="gname" placeholder="name"><input id="gcoins" type="number" placeholder="coins (negative to subtract)"></div>
+        <button onclick="adjust({action:'add_gifter', name:val('gname'), coins:val('gcoins')})">Apply</button>
+        <p class="help">Changes the total as well as that person's line on the board.</p>
+
+        <h3>Start over</h3>
+        <button class="bad" onclick="if(confirm('Reset the total and all gifters to zero?')) adjust({action:'reset'})">Reset everything</button>
+        <div class="res" id="adjRes"></div>
+      </section>
+
+      <!-- ADVANCED -->
+      <section class="card tab" id="tab-adv" hidden>
+        <h2>Fewer blocks (optional)</h2>
+        <p class="help">If the status keeps saying <b>Blocked by TikTok</b>, these make the connection look like a normal logged-in viewer or use a paid signing service.
+          Use a spare TikTok account, not the main one: automated access can get an account flagged.</p>
+        <label for="session_id">TikTok session ID (the <code>sessionid</code> cookie)</label>
+        <input id="session_id" type="password" autocomplete="off" spellcheck="false">
+        <label for="tt_target_idc">tt-target-idc cookie (usually needed with a session ID)</label>
+        <input id="tt_target_idc" autocomplete="off" spellcheck="false" placeholder="for example: useast2a">
+        <label for="sign_api_key">Euler Stream sign API key</label>
+        <input id="sign_api_key" type="password" autocomplete="off" spellcheck="false">
+        <button onclick="saveAdv()">Save and reconnect</button>
+        <div class="res" id="advRes"></div>
+
+        <h3>Files</h3>
+        <p class="help">Your settings, total, custom CSS and log are in the data folder: <code id="dataDir"></code>.
+          Updating the app never changes that folder. If something goes wrong, <code>tally.log</code> in there has the details.</p>
+        <button class="sec" onclick="api('/api/open-data', {})">Open data folder</button>
+      </section>
+    </main>
+
+    <aside>
+      <div class="card">
+        <h2>Preview</h2>
+        <div class="frame dark" id="frame"><iframe id="pv" src="/"></iframe></div>
+        <label for="pvbg">Preview background</label>
+        <select id="pvbg"><option value="dark">Dark</option><option value="light">Light</option><option value="checker">Checkerboard</option></select>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const val = id => $(id).value;
+  const LS = { get:k => { try { return localStorage.getItem("gt_"+k) } catch(e) { return null } },
+               set:(k,v) => { try { localStorage.setItem("gt_"+k, v) } catch(e) {} } };
+  const MASK = "********";
+  const AUTO = [...document.querySelectorAll(".auto")].map(e => e.id);
+  let cfg = {};
+
+  async function api(path, body) {
+    try {
+      const r = await fetch(path, body === undefined ? {} : {method:"POST", body:JSON.stringify(body)});
+      return await r.json();
+    } catch (e) { return {ok:false, errors:["Can't reach the Gift Tally app - is it still running?"]}; }
+  }
+  function say(id, r, okText) {
+    const el = $(id);
+    if (r.ok) { el.className = "res ok"; el.textContent = okText || "Saved"; setTimeout(() => { if (el.textContent === (okText||"Saved")) el.textContent = ""; }, 2500); }
+    else { el.className = "res bad"; el.textContent = (r.errors || ["Something went wrong"]).join(" "); }
+  }
+  const getv = id => { const e = $(id); return e.type === "checkbox" ? e.checked : e.value; };
+
+  // ----- tabs -----
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".tab").forEach(t => t.hidden = t.id !== "tab-" + b.dataset.tab);
+  });
+
+  // ----- load / save -----
+  async function loadConfig() {
+    cfg = await (await fetch("/api/config")).json();
+    Object.keys(cfg).forEach(k => { const e = $(k); if (!e) return;
+      if (e.type === "checkbox") e.checked = !!cfg[k]; else e.value = cfg[k]; });
+    $("scaleVal").textContent = cfg.scale;
+    $("ver").textContent = "v" + cfg.version;
+    $("dataDir").textContent = cfg.data_dir;
+    $("demoBanner").hidden = !cfg.demo;
+    $("obsurl").value = location.origin + "/";
+    $("htmlState").textContent = cfg.custom_overlay ? "You are using your own overlay.html." : "You are using the built-in overlay.html.";
+    $("htmlCreate").hidden = cfg.custom_overlay; $("htmlRemove").hidden = !cfg.custom_overlay;
+    renderChecklist();
+  }
+  async function save(ids, resId) {
+    const body = {}; ids.forEach(i => body[i] = getv(i));
+    const r = await api("/api/config", body);
+    if (resId) say(resId, r);
+    if (r.ok) { Object.assign(cfg, body); renderChecklist(); }
+    return r;
+  }
+  let timer = null;
+  AUTO.forEach(id => $(id).addEventListener("input", () => {
+    if (id === "scale") $("scaleVal").textContent = val("scale");
+    clearTimeout(timer); timer = setTimeout(() => save([id]), 350);
+  }));
+  const saveUser = () => save(["username"], "testRes");
+  const saveRate = () => save(["usd_per_coin"], "rateRes");
+  const saveAdv = () => save(["session_id", "tt_target_idc", "sign_api_key"], "advRes");
+
+  async function testConn() {
+    const el = $("testRes"); el.className = "res"; el.textContent = "Checking...";
+    const r = await api("/api/test", {username: val("username")});
+    el.className = "res " + (r.ok ? (r.live ? "ok" : "warn") : "bad");
+    el.textContent = r.message || "No answer";
+    if (r.ok) { LS.set("tested", "1"); renderChecklist(); }
+  }
+  const reconnect = () => api("/api/reconnect", {});
+  async function adjust(body) {
+    const r = await api("/api/adjust", body); say("adjRes", r, "Done"); poll();
+  }
+
+  // ----- OBS url / checklist -----
+  async function copyUrl() {
+    const u = $("obsurl"); u.select();
+    try { await navigator.clipboard.writeText(u.value); } catch (e) { document.execCommand("copy"); }
+    LS.set("copied", "1"); renderChecklist();
+  }
+  function renderChecklist() {
+    const done = [!!cfg.username, LS.get("tested") === "1", LS.get("copied") === "1"];
+    ["st1","st2","st3"].forEach((id, i) => $(id).classList.toggle("done", done[i]));
+    $("checklist").hidden = LS.get("hide") === "1" || done.every(Boolean);
+  }
+  function dismissChecklist() { LS.set("hide", "1"); renderChecklist(); }
+
+  // ----- custom css / html -----
+  async function loadCss() { $("css").value = (await api("/api/css")).css || ""; sendPreview(); }
+  async function saveCss() { say("cssRes", await api("/api/css", {css: val("css")})); }
+  let ptimer = null;
+  function sendPreview() { $("pv").contentWindow.postMessage({previewCss: val("css")}, location.origin); }
+  $("css").addEventListener("input", () => { clearTimeout(ptimer); ptimer = setTimeout(sendPreview, 150); });
+  $("pv").addEventListener("load", () => setTimeout(sendPreview, 300));
+  async function overlayHtml(action) { await api("/api/overlay-html", {action}); loadConfig(); }
+
+  // ----- preview frame -----
+  function fitFrame() { const f = $("frame"); $("pv").style.transform = "scale(" + (f.clientWidth / 900) + ")"; }
+  $("pvbg").onchange = () => $("frame").className = "frame " + val("pvbg");
+  window.addEventListener("resize", fitFrame); fitFrame();
+
+  // ----- live status -----
+  async function poll() {
+    let s;
+    try { s = await (await fetch("/api/state")).json(); }
+    catch (e) { $("pill").className = "pill error"; $("pill").textContent = "App not running"; return; }
+    const st = s.status;
+    $("pill").className = "pill " + st.kind;
+    $("pill").textContent = ({connected:"Live", connecting:"Connecting", offline:"Not live", blocked:"Blocked", notfound:"Not found",
+      disconnected:"Reconnecting", waiting:"Setup needed", error:"Error", missing:"Missing library"})[st.kind] || st.kind;
+    $("statusText").textContent = st.text + (st.retry_in ? " - retrying in " + st.retry_in + "s" : "");
+    $("statusHint").textContent = st.hint || "";
+    $("total").textContent = "$" + s.usd.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+    $("coins").textContent = "(" + s.coins.toLocaleString() + " coins)";
+  }
+  loadConfig(); loadCss(); poll(); setInterval(poll, 2000);
+</script>

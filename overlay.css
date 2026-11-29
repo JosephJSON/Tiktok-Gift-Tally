@@ -1,0 +1,42 @@
+/* Default overlay styles. Don't edit this file - put your changes in data/custom.css
+   (or use the Appearance tab), so updates never overwrite them. */
+:root { --accent:#2ee66b; --text:#fff; --font:system-ui,sans-serif; --scale:1; --rows:5; }
+html { font-size: calc(16px * var(--scale)); }
+* { box-sizing: border-box; }
+body { margin:0; background:transparent; color:var(--text); font-family:var(--font);
+       text-align:center; text-shadow:0 .125rem .375rem rgba(0,0,0,.65); }
+#wrap { width:fit-content; margin:0 auto; padding:.5rem 1rem; }
+.hidden { display:none !important; }
+
+#title, #boardtitle { margin:.5rem 0 0; font-size:2.1rem; letter-spacing:.06rem; line-height:1.15; }
+#usd { font-size:4.5rem; font-weight:800; color:var(--accent); margin:.4rem 0 .1rem; line-height:1.05;
+       font-variant-numeric: tabular-nums; }
+#sub { font-size:1.1rem; opacity:.8; margin-bottom:.8rem; }
+#boardtitle { font-size:2rem; margin:.6rem 0 .35rem; }
+#board { display:grid; grid-auto-flow:column; grid-template-columns:1fr 1fr;
+         grid-template-rows:repeat(var(--rows), auto); gap:.25rem 1.75rem;
+         max-width:48rem; margin:0 auto; font-size:1.35rem; text-align:left; }
+.gifter { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#footer { margin-top:.75rem; font-size:1.1rem; opacity:.9; }
+
+/* optional panel behind everything */
+body.panel #wrap { background:rgba(0,0,0,.55); border-radius:1rem; padding:1rem 1.75rem; }
+
+/* ---- themes ---- */
+body[data-theme="neon"] #wrap { background:rgba(8,8,20,.82); border:.125rem solid var(--accent);
+    box-shadow:0 0 1.2rem var(--accent); border-radius:1rem; padding:1rem 2rem; }
+body[data-theme="neon"] #title, body[data-theme="neon"] #boardtitle { text-transform:uppercase; letter-spacing:.2rem; }
+body[data-theme="neon"] #usd { text-shadow:0 0 .6rem var(--accent), 0 0 1.6rem var(--accent); }
+
+body[data-theme="minimal"] { text-shadow:none; text-align:left; }
+body[data-theme="minimal"] #wrap { background:rgba(0,0,0,.6); border-radius:.75rem; padding:.9rem 1.3rem; margin:0; }
+body[data-theme="minimal"] #title, body[data-theme="minimal"] #boardtitle {
+    font-size:.95rem; font-weight:600; text-transform:uppercase; letter-spacing:.1rem; opacity:.7; margin:.2rem 0; }
+body[data-theme="minimal"] #usd { font-size:3.2rem; margin:.1rem 0; }
+body[data-theme="minimal"] #board { grid-auto-flow:row; grid-template-rows:none; grid-template-columns:1fr;
+    font-size:1.1rem; gap:.15rem; }
+body[data-theme="minimal"] #sub, body[data-theme="minimal"] #footer { font-size:.9rem; }
+
+body[data-theme="holiday"] #wrap { background:rgba(18,40,26,.82); border-radius:.5rem; padding:1rem 2rem;
+    border:.4rem solid transparent;
+    border-image:repeating-linear-gradient(45deg,#d42426 0 .8rem,#fff .8rem 1.6rem) 8; }

@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gift tally</title>
+<link rel="stylesheet" href="/overlay.css">
+<link rel="stylesheet" href="/custom.css" id="custom-css">
+<style id="preview-css"></style>
+<div id="wrap">
+  <h2 id="title"></h2>
+  <div id="usd">$0.00</div>
+  <div id="sub"></div>
+  <section id="boardwrap">
+    <h2 id="boardtitle"></h2>
+    <div id="board"></div>
+  </section>
+  <div id="footer"></div>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const fmtCoins = n => n >= 1000 ? (n/1000).toFixed(n % 1000 ? 1 : 0) + "K" : String(n);
+  const fmtUsd = n => "$" + n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+
+  let shown = 0, raf = null, first = true, cssRev = null, htmlRev = null;
+
+  function setUsd(to, animate) {
+    if (raf) cancelAnimationFrame(raf);
+    const from = shown, t0 = performance.now(), dur = 700;
+    if (!animate || from === to) { shown = to; $("usd").textContent = fmtUsd(to); return; }
+    const step = t => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      shown = from + (to - from) * e;
+      $("usd").textContent = fmtUsd(shown);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    setTimeout(() => { shown = to; $("usd").textContent = fmtUsd(to); }, dur + 60);   // always land on the exact value
+  }
+
+  function setText(id, text) {
+    $(id).textContent = text;
+    $(id).classList.toggle("hidden", !text);
+  }
+
+  function apply(d) {
+    const c = d.cfg;
+    root.style.setProperty("--accent", c.accent_color);
+    root.style.setProperty("--text", c.text_color);
+    root.style.setProperty("--font", c.font);
+    root.style.setProperty("--scale", c.scale / 100);
+    document.body.dataset.theme = c.theme;
+    document.body.classList.toggle("panel", !!c.panel);
+    setText("title", c.title);
+    setText("sub", c.subtitle);
+    setText("boardtitle", c.board_title);
+    $("footer").textContent = c.footer;
+    $("footer").classList.toggle("hidden", !c.show_footer || !c.footer);
+    $("boardwrap").classList.toggle("hidden", !c.show_board || !d.top.length);
+    root.style.setProperty("--rows", Math.max(1, Math.ceil(d.top.length / 2)));
+    $("board").innerHTML = d.top.map(([n, v], i) =>
+      `<div class="gifter">${i + 1}. ${esc(n)} - ${fmtCoins(v)} coins</div>`).join("");
+    setUsd(d.usd, !first);
+    first = false;
+    if (cssRev !== null && d.css_rev !== cssRev) $("custom-css").href = "/custom.css?v=" + d.css_rev;
+    cssRev = d.css_rev;
+    if (htmlRev !== null && d.html_rev !== htmlRev) location.reload();
+    htmlRev = d.html_rev;
+  }
+
+  // live preview from the setup page (same origin only)
+  window.addEventListener("message", e => {
+    if (e.origin === location.origin && e.data && typeof e.data.previewCss === "string")
+      $("preview-css").textContent = e.data.previewCss;
+  });
+
+  function connect() {
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = e => apply(JSON.parse(e.data));
+    ws.onclose = () => setTimeout(connect, 1500);
+  }
+  connect();
+</script>
