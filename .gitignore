@@ -221,3 +221,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Gift Tally - local data and credentials
+/data/
+/config.json
+/tally.json
+/tally.demo.json
+
+# Rotated application logs
+*.log.*
+
+# Portable distribution artifacts
+/*.zip
+/*.sha256
+
+# Additional environment secrets
+.env.*
+
+# Windows metadata
+Thumbs.db
+desktop.ini
